@@ -1,0 +1,53 @@
+
+do $$
+declare
+  p record;
+begin
+  for p in
+    select policyname, tablename
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('votes', 'poll_settings')
+  loop
+    execute format(
+      'drop policy if exists %I on public.%I',
+      p.policyname,
+      p.tablename
+    );
+  end loop;
+end $$;
+
+create policy "Coach can view votes"
+on public.votes
+for select
+to authenticated
+using (
+  auth.uid() = '96ff0adf-575d-404b-b98c-581f66e82e13'::uuid
+);
+
+create policy "Coach can view poll settings"
+on public.poll_settings
+for select
+to authenticated
+using (
+  auth.uid() = '96ff0adf-575d-404b-b98c-581f66e82e13'::uuid
+);
+
+create policy "Coach can update poll settings"
+on public.poll_settings
+for update
+to authenticated
+using (
+  auth.uid() = '96ff0adf-575d-404b-b98c-581f66e82e13'::uuid
+)
+with check (
+  auth.uid() = '96ff0adf-575d-404b-b98c-581f66e82e13'::uuid
+);
+
+revoke all on public.votes from anon;
+revoke insert, update, delete on public.votes from authenticated;
+grant select on public.votes to authenticated;
+
+revoke all on public.poll_settings from anon;
+revoke insert, delete on public.poll_settings from authenticated;
+grant select, update on public.poll_settings to authenticated;
