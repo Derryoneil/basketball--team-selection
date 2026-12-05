@@ -71,6 +71,7 @@ button{width:100%;padding:14px;margin-top:17px;border:0;border-radius:8px;backgr
 <p id="pollStatus"></p>
 <button id="refreshButton" class="secondary">Refresh results</button>
 <button id="closeButton">Close voting</button>
+  <button id="openButton" class="secondary">Reopen voting</button>
 <button id="logoutButton" class="secondary">Sign out</button>
 <div id="results"></div>
 <div class="message" id="dashboardMessage"></div>
@@ -182,6 +183,23 @@ document.getElementById("dashboard").classList.remove("hidden");
 await checkStatus();
 await loadResults();
 }
+
+  
+document.getElementById("openButton").addEventListener("click",async()=>{
+  if(!confirm("Are you sure you want to reopen voting?")) return;
+
+  const {error}=await db.from("poll_settings")
+    .update({is_open:true})
+    .eq("id",true);
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  await checkStatus();
+  message("dashboardMessage","Voting has been reopened successfully.",true);
+});
 
 document.getElementById("loginButton").addEventListener("click",async()=>{
 const email=document.getElementById("coachEmail").value.trim();
