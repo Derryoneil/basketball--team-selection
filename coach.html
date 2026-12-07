@@ -1,0 +1,371 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharks Basketball Team Selection 2026</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#101827;color:white;font-family:Arial,sans-serif}
+.container{max-width:650px;margin:auto}
+.panel{background:#1d293b;padding:22px;border-radius:14px;margin:18px 0}
+h1{font-size:27px;text-align:center}
+h2{font-size:21px}
+p{color:#cbd5e1;line-height:1.5}
+label{display:block;margin:15px 0 7px}
+input,select{width:100%;padding:13px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;font-size:16px}
+button{width:100%;padding:14px;margin-top:17px;border:0;border-radius:8px;background:#f59e0b;color:#111827;font-weight:bold;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#334155;color:white}
+.hidden{display:none}
+.team{background:#0f172a;padding:13px;border-radius:8px;margin:10px 0}
+.player{padding:8px 0;border-bottom:1px solid #334155}
+.message{margin-top:14px;font-weight:bold;line-height:1.5}
+.small{font-size:13px;color:#94a3b8}
+.position-title{color:#fbbf24;margin-top:24px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<img src="IMG_6287.png" alt="Sharks Basketball Logo"
+style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 12px;">
+
+<h1>Sharks Basketball Team Selection 🦈🏀</h1>
+<p>Select your playing position, your name and your preferred team. If your preferred team is full, you will automatically be assigned to the other team.</p>
+
+<section class="panel" id="votingPanel">
+<h2>Player Selection</h2>
+
+<form id="voteForm">
+
+<label for="position">1. Select your playing position</label>
+<select id="position" required>
+<option value="">Choose your position</option>
+<option value="PG">PG – Point Guard</option>
+<option value="SG">SG – Shooting Guard</option>
+<option value="SF/PF">SF/PF – Small Forward / Power Forward</option>
+<option value="PF/C">PF/C – Power Forward / Centre</option>
+</select>
+
+<label for="fullName">2. Select your name</label>
+<select id="fullName" required disabled>
+<option value="">Choose your position first</option>
+</select>
+
+<div id="teamArea" class="hidden">
+<label for="preferredTeam">3. Choose your preferred team</label>
+<select id="preferredTeam" required>
+<option value="">Choose your preferred team</option>
+<option value="A">Team A</option>
+<option value="B">Team B</option>
+</select>
+</div>
+
+<button id="voteButton" type="submit">Submit my selection</button>
+</form>
+
+<div class="message" id="voteMessage"></div>
+</section>
+
+<section class="panel">
+<h2>Coach Dashboard</h2>
+<p class="small">Coach access only. Sign in with your coach account.</p>
+
+<div id="loginArea">
+<label for="coachEmail">Coach email</label>
+<input id="coachEmail" type="email" placeholder="Coach email">
+
+<label for="coachPassword">Password</label>
+<input id="coachPassword" type="password" placeholder="Password">
+
+<button id="loginButton">Coach sign in</button>
+<div class="message" id="loginMessage"></div>
+</div>
+
+<div id="dashboard" class="hidden">
+<p id="pollStatus"></p>
+<button id="refreshButton" class="secondary">Refresh results</button>
+<button id="closeButton">Close voting</button>
+<button id="openButton" class="secondary">Reopen voting</button>
+<button id="clearVotesButton" style="background:#dc2626;color:white">
+Clear All Votes
+</button>
+<button id="logoutButton" class="secondary">Sign out</button>
+<div id="results"></div>
+<div class="message" id="dashboardMessage"></div>
+</div>
+</section>
+
+</div>
+
+<script>
+const SUPABASE_URL="https://umdemphrxhotxtgrvvbt.supabase.co";
+const SUPABASE_KEY="sb_publishable_fukXQ1mh84uJ7CZPwRMLAg_nT5g4bX6";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const roster={
+  "PG":["Karma","Okutu","Hamza","Elyon"],
+  "SG":["Dela","Derrick","Lawrence","Regi"],
+  "SF/PF":["Aaron","Raul","Emmanuel","Essel","Edem","Benny"],
+  "PF/C":["Akuffo","Jeffrey","Cyril","Joseph","Ashitey","Manual"]
+};
+
+const capacities={
+  "PG":2,
+  "SG":2,
+  "SF/PF":3,
+  "PF/C":3
+};
+
+function message(id,text,success=false){
+  const el=document.getElementById(id);
+  el.textContent=text;
+  el.style.color=success?"#86efac":"#fca5a5";
+}
+
+const positionSelect=document.getElementById("position");
+const nameSelect=document.getElementById("fullName");
+const teamArea=document.getElementById("teamArea");
+const teamSelect=document.getElementById("preferredTeam");
+
+positionSelect.addEventListener("change",()=>{
+  const position=positionSelect.value;
+
+  nameSelect.innerHTML='<option value="">Choose your name</option>';
+  nameSelect.disabled=!position;
+  teamArea.classList.add("hidden");
+  teamSelect.value="";
+  message("voteMessage","");
+
+  if(position){
+    roster[position].forEach(name=>{
+      const option=document.createElement("option");
+      option.value=name;
+      option.textContent=name;
+      nameSelect.appendChild(option);
+    });
+  }
+});
+
+nameSelect.addEventListener("change",()=>{
+  teamArea.classList.toggle("hidden",!nameSelect.value);
+  teamSelect.value="";
+});
+
+document.getElementById("voteForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+
+  const button=document.getElementById("voteButton");
+  button.disabled=true;
+  message("voteMessage","Submitting your selection...");
+
+  const fullName=nameSelect.value;
+  const position=positionSelect.value;
+  const preferredTeam=teamSelect.value;
+
+  const {data,error}=await db.rpc("submit_vote",{
+    p_full_name:fullName,
+    p_position:position,
+    p_preferred_team:preferredTeam
+  });
+
+  button.disabled=false;
+
+  if(error){
+    message("voteMessage",error.message);
+    return;
+  }
+
+  const teamNames={
+    "PG_A":"PG – Team A",
+    "PG_B":"PG – Team B",
+    "SG_A":"SG – Team A",
+    "SG_B":"SG – Team B",
+    "SF/PF_A":"SF/PF – Team A",
+    "SF/PF_B":"SF/PF – Team B",
+    "PF/C_A":"PF/C – Team A",
+    "PF/C_B":"PF/C – Team B"
+  };
+
+  const assigned=teamNames[data]||data;
+
+  message(
+    "voteMessage",
+    "Selection successful! You have been assigned to "+assigned+".",
+    true
+  );
+
+  document.getElementById("voteForm").reset();
+  nameSelect.innerHTML='<option value="">Choose your position first</option>';
+  nameSelect.disabled=true;
+  teamArea.classList.add("hidden");
+});
+
+async function checkStatus(){
+  const {data,error}=await db.from("poll_settings")
+    .select("is_open").eq("id",true).maybeSingle();
+
+  if(!error&&data){
+    document.getElementById("pollStatus").textContent=
+      data.is_open?"Voting is OPEN":"Voting is CLOSED";
+  }
+}
+
+async function loadResults(){
+  message("dashboardMessage","Loading results...");
+
+  const {data,error}=await db.from("votes")
+    .select("full_name,position,assigned_team")
+    .order("created_at",{ascending:true});
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  const groups=[
+    ["PG_A","PG – Team A","PG"],
+    ["PG_B","PG – Team B","PG"],
+    ["SG_A","SG – Team A","SG"],
+    ["SG_B","SG – Team B","SG"],
+    ["SF/PF_A","SF/PF – Team A","SF/PF"],
+    ["SF/PF_B","SF/PF – Team B","SF/PF"],
+    ["PF/C_A","PF/C – Team A","PF/C"],
+    ["PF/C_B","PF/C – Team B","PF/C"]
+  ];
+
+  const results=document.getElementById("results");
+  results.replaceChildren();
+
+  const totalCount=document.createElement("div");
+  totalCount.className="team";
+  totalCount.textContent="Total Players Registered: "+data.length+"/20";
+  results.appendChild(totalCount);
+
+  groups.forEach(([code,title,position])=>{
+    const players=data.filter(v=>v.assigned_team===code);
+
+    const section=document.createElement("div");
+    section.className="team";
+
+    const heading=document.createElement("h3");
+    heading.textContent=title+" ("+players.length+"/"+capacities[position]+")";
+    section.appendChild(heading);
+
+    if(players.length===0){
+      const empty=document.createElement("p");
+      empty.textContent="No players yet.";
+      section.appendChild(empty);
+    }else{
+      players.forEach(player=>{
+        const row=document.createElement("div");
+        row.className="player";
+        row.textContent=player.full_name;
+        section.appendChild(row);
+      });
+    }
+
+    results.appendChild(section);
+  });
+
+  message("dashboardMessage","Results updated.",true);
+}
+
+async function showDashboard(){
+  document.getElementById("loginArea").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  await checkStatus();
+  await loadResults();
+}
+
+document.getElementById("loginButton").addEventListener("click",async()=>{
+  const email=document.getElementById("coachEmail").value.trim();
+  const password=document.getElementById("coachPassword").value;
+
+  if(!email||!password){
+    message("loginMessage","Enter your email and password.");
+    return;
+  }
+
+  const {error}=await db.auth.signInWithPassword({email,password});
+
+  if(error){
+    message("loginMessage",error.message);
+    return;
+  }
+
+  await showDashboard();
+});
+
+document.getElementById("refreshButton").addEventListener("click",async()=>{
+  await checkStatus();
+  await loadResults();
+});
+
+document.getElementById("closeButton").addEventListener("click",async()=>{
+  if(!confirm("Are you sure you want to close voting?"))return;
+
+  const {error}=await db.from("poll_settings")
+    .update({is_open:false}).eq("id",true);
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  await checkStatus();
+  message("dashboardMessage","Voting has been closed.",true);
+});
+
+document.getElementById("openButton").addEventListener("click",async()=>{
+  if(!confirm("Are you sure you want to reopen voting?"))return;
+
+  const {error}=await db.from("poll_settings")
+    .update({is_open:true}).eq("id",true);
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  await checkStatus();
+  message("dashboardMessage","Voting has been reopened successfully.",true);
+});
+
+document.getElementById("clearVotesButton").addEventListener("click",async()=>{
+  if(!confirm("WARNING: This will permanently delete ALL player votes. Are you sure?")) return;
+
+  const button=document.getElementById("clearVotesButton");
+  button.disabled=true;
+  message("dashboardMessage","Clearing all votes...");
+
+  const {data,error}=await db.rpc("clear_all_votes");
+
+  button.disabled=false;
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  await loadResults();
+  message("dashboardMessage","All votes have been cleared successfully.",true);
+});
+document.getElementById("logoutButton").addEventListener("click",async()=>{
+  await db.auth.signOut();
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("loginArea").classList.remove("hidden");
+  document.getElementById("results").replaceChildren();
+});
+
+db.auth.getSession().then(({data})=>{
+  if(data.session)showDashboard();
+});
+</script>
+</body>
+</html>
