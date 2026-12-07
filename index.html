@@ -92,6 +92,9 @@ style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 1
 <button id="refreshButton" class="secondary">Refresh results</button>
 <button id="closeButton">Close voting</button>
 <button id="openButton" class="secondary">Reopen voting</button>
+<button id="clearVotesButton" style="background:#dc2626;color:white">
+Clear All Votes
+</button>
 <button id="logoutButton" class="secondary">Sign out</button>
 <div id="results"></div>
 <div class="message" id="dashboardMessage"></div>
@@ -334,6 +337,25 @@ document.getElementById("openButton").addEventListener("click",async()=>{
   message("dashboardMessage","Voting has been reopened successfully.",true);
 });
 
+document.getElementById("clearVotesButton").addEventListener("click",async()=>{
+  if(!confirm("WARNING: This will permanently delete ALL player votes. Are you sure?")) return;
+
+  const button=document.getElementById("clearVotesButton");
+  button.disabled=true;
+  message("dashboardMessage","Clearing all votes...");
+
+  const {data,error}=await db.rpc("clear_all_votes");
+
+  button.disabled=false;
+
+  if(error){
+    message("dashboardMessage",error.message);
+    return;
+  }
+
+  await loadResults();
+  message("dashboardMessage","All votes have been cleared successfully.",true);
+});
 document.getElementById("logoutButton").addEventListener("click",async()=>{
   await db.auth.signOut();
   document.getElementById("dashboard").classList.add("hidden");
